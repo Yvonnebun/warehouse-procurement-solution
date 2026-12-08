@@ -1,6 +1,6 @@
-# 仓储配货系统架构
+# Warehouse Procurement Solution
 
-一套面向日常仓储作业的配货系统架构，覆盖订单导入、条码识别、库存分配、扫码出库、入库和退库。前端负责作业交互，FastAPI 负责业务校验和状态转换，PostgreSQL 保存订单与库存事实。
+仓储配货与采购协同的架构文档，覆盖订单导入、条码识别、库存分配、扫码出入库、退库和采购进度查询。前端负责作业交互，FastAPI 负责业务校验和状态转换，PostgreSQL 保存订单与库存事实。
 
 ```mermaid
 flowchart LR
@@ -16,5 +16,3 @@ flowchart LR
 - [系统架构](architecture.md)介绍模块职责、库存一致性、增量分配和故障恢复。
 - [前端架构](docs/ui-specs/frontend.md)介绍页面职责、状态和 API 交互。
 - [文档索引](docs/README.md)和[更新记录](docs/CHANGELOG.md)记录版本演进。
-
-本仓库当前是架构文档，可直接在 GitHub 阅读。
