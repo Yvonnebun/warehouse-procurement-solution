@@ -1,51 +1,53 @@
-# 系统架构
+# System architecture
 
-## 组件职责
+[简体中文](architecture.zh-CN.md)
 
-- **前端**组织订单导入、未完成订单、扫码出入库、退库和采购查询，保存当前操作的输入与页面状态。
-- **配货 API**按订单、表格导入、商品识别、库存、分配、拣货与退库划分业务模块，共用一套 PostgreSQL 事务边界。API 给出当前剩余需求、可用数量和建议库位，并在写入时重新验证。
-- **商品资料任务进程**从持久任务领取工作，查询外部商品资料并写回结果。订单重匹配有单独的处理流程，应用结果时复核订单版本及商品资料。
-- **外部库存系统**接收本地库存流水，并提供库存快照供同步和对账。配货侧保存已确认库存和待同步变动，供日常操作与分配使用。
-- **采购服务**维护独立的采购计划、执行明细和回执。配货侧读取相关结果和预计到货信息，仓库可拣数量由实际库存决定。
+## Components
 
-## 订单、条码与分配
+- **Frontend.** Supports order import, open orders, scan-based receiving and picking, returns to stock, and procurement lookups. It holds the current operation's inputs and page state.
+- **Fulfillment API.** Organizes business logic into orders, spreadsheet import, product identification, inventory, allocation, picking, and returns. These modules use PostgreSQL transactions. The API returns remaining demand, available quantities, and suggested storage locations, and rechecks them when committing changes.
+- **Product data worker.** Claims jobs from a durable queue, looks up external product data, and saves results. A separate workflow rematches order items and checks the order version and current product data before applying results.
+- **External inventory system.** Receives local inventory movements and supplies snapshots for synchronization and reconciliation. The fulfillment service tracks confirmed stock and changes awaiting synchronization for warehouse operations and allocation.
+- **Procurement service.** Maintains its own procurement plans, execution details, and receipts. The fulfillment service reads procurement progress and expected arrivals. Physically available stock determines how much can be picked.
 
-订单导入解析表格并记录逐行结果。订单项保存需求及商品身份，条码按字符串处理以保留前导零。商品识别优先利用明确条码或有证据的款式、颜色、尺码等信息。资料不足或候选冲突时保留待匹配状态，供后续处理。
+## Orders, barcodes, and allocation
 
-分配按既定优先级，用库存满足仍有剩余需求的订单项，并生成可供拣货的建议。共享或等价库存的条码归入同一个竞争池。普通库存变动更新相关池的当前结果，查询通过订单项到当前结果的映射读取分配。历史分配运行及结果可用于追溯。
+Order import parses spreadsheets and records a result for each row. Order items store demand and product identity. Barcodes are stored as strings to preserve leading zeros. Product matching prioritizes explicit barcodes or candidates supported by attributes such as style, color, and size. Items with insufficient evidence or conflicting candidates remain pending for review.
 
-已匹配、已分配、已拣货和订单完成分别记录。已拣后的取消或修改可能产生退库义务，现场确认退库后才记录库存增加。
+Allocation applies the configured priorities to remaining demand and produces picking recommendations. Barcodes that can draw from the same stock belong to a common allocation pool. Routine inventory changes update the current results for affected pools. Order queries resolve each item to its current allocation, and historical runs and results remain available for traceability.
 
-## 库存写入和同步
+Matching, allocation, picking, and order completion have separate states. An order cancellation or change after picking can require stock to be returned. The inventory balance increases when the warehouse confirms the physical return.
+
+## Inventory writes and synchronization
 
 ```mermaid
 sequenceDiagram
-    participant F as 前端
-    participant A as 配货 API
-    participant D as 配货数据库
-    participant I as 外部库存系统
-    F->>A: 确认操作并提交操作标识
-    A->>D: 复核业务状态并提交库存、履约记录与待投递流水
-    D-->>A: 本地提交结果
-    Note over A,I: 本地提交后独立投递，可由同步入口继续处理
-    A->>I: 投递库存流水
-    alt 收到明确结果
-        I-->>A: 返回处理结果
-        A->>D: 保存确认或失败状态
-    else 超时或结果不明
-        A->>D: 标记待核实
+    participant F as Frontend
+    participant A as Fulfillment API
+    participant D as Fulfillment database
+    participant I as External inventory system
+    F->>A: Confirm the operation and send its identifier
+    A->>D: Recheck state and commit stock, fulfillment records, and pending movements
+    D-->>A: Return the local commit result
+    Note over A,I: Delivery runs after the local commit and can resume through synchronization
+    A->>I: Send the inventory movement
+    alt A definitive response arrives
+        I-->>A: Return the processing result
+        A->>D: Record confirmation or failure
+    else Timeout or unclear result
+        A->>D: Mark for reconciliation
     end
 ```
 
-入库、出库和退库先校验商品、实际库位与数量。一次本地业务事务写入库存余额、库存流水、相关订单或任务状态，以及必要的局部分配结果。事务提交后的远端调用单独跟踪，记录待处理、已确认或待核实等状态。请求超时时沿原操作标识查证，避免同一实物操作再次记账。库存快照同步时保留仍待远端确认的本地变动。
+Receiving, picking, and returning stock begin by validating the product, physical storage location, and quantity. One local transaction records the stock balance, movement, related order or task state, and any required changes to the affected allocations. Calls to the external inventory system happen after commit and have their own status, such as pending, confirmed, or awaiting reconciliation. If a request times out, the original operation identifier helps determine whether it was already recorded. Snapshot synchronization preserves local changes that the external system has yet to confirm.
 
-后台查询可以先准备结果，再在写入时复核版本。日常库存操作按相关库存池、条码和订单协调。全量修复、等价关系拓扑调整及部分批量入口仍有更广的事务保护，执行期间可能与日常出入库竞争。
+Background jobs can prepare results before checking versions again at write time. Routine inventory operations coordinate around the affected allocation pools, barcodes, and orders. Full rebuilds, changes to barcode equivalence groups, and some batch operations use broader transaction protections and can contend with routine receiving or picking.
 
-## 故障恢复
+## Recovery
 
-- **请求超时**。根据原操作标识或业务流水查询结果，再决定是否以原标识继续处理。
-- **外部结果不明确**。保留本地提交及投递尝试，核实外部状态后再继续。
-- **后台任务中断**。从持久任务或检查点恢复，重新验证订单和商品资料是否变化。
-- **分配需要修复**。由当前订单需求和库存事实重建派生结果，保留已拣、退库和库存流水历史。
+- **Request timeout.** Look up the original operation identifier or inventory movement before deciding whether to resume with the same identifier.
+- **Unclear external result.** Keep the local commit and delivery attempt. Verify the external state before continuing.
+- **Interrupted background job.** Resume from the durable job or checkpoint and verify whether order or product data has changed.
+- **Allocation repair.** Rebuild derived allocations from current demand and stock while preserving the history of picking, returns, and inventory movements.
 
-前端的页面与交互边界见 [前端架构](docs/ui-specs/frontend.md)。
+See [frontend architecture](docs/ui-specs/frontend.md) for screens and interaction boundaries.

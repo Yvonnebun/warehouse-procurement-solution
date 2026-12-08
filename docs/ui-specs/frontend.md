@@ -1,19 +1,21 @@
-# 前端架构
+# Frontend architecture
 
-## 页面职责
+[简体中文](frontend.zh-CN.md)
 
-- **订单导入**负责选择表格、提交导入及展示批次结果。失败明细定位到原表行，条码待匹配与导入结果分别展示。
-- **未完成订单**展示剩余需求、库存分配和建议库位。订单详情承接内件查看、拣货确认及进度更新，部分履约时继续展示剩余数量。
-- **拣货出库**支持按订单号或商品条码定位作业。确认前展示目标订单项、实际库存商品、库位和数量。多个候选时保留用户选择，再由服务端校验。
-- **入库与退库**分别承接新到货登记和订单退回。前端支持扫码或手动输入，并查询商品与库位。入库历史读取已保存的流水。
-- **采购查询**查看采购任务、供给进度和预计到货信息。仓库可拣数量来自配货 API。
+## Screens
 
-## 页面状态和共用能力
+- **Order import.** Select a spreadsheet, submit it, and review the batch results. Failed rows show their source row numbers. Items waiting for barcode matching have their own status.
+- **Open orders.** Show remaining demand, inventory allocation, and suggested locations. The order detail screen displays line items, accepts picking confirmations, and updates progress. Partially fulfilled orders continue to show remaining quantities.
+- **Picking.** Find work by order number or product barcode. Before confirmation, show the order item, the physical stock item, its location, and the quantity. If several candidates match, retain the user's selection for server-side validation.
+- **Receiving and returns.** Record arrivals and returns to stock in their respective workflows. Operators can scan or enter codes manually to look up products and locations. Receiving history reads saved inventory movements.
+- **Procurement.** Show procurement tasks, supply progress, and expected arrivals. The fulfillment API provides warehouse picking quantities.
 
-页面管理搜索条件、当前订单和商品、扫描输入、选中库位及数量。共用请求层处理 API 调用、表格上传和错误格式化，扫码能力统一处理输入。条码变化后重新查询候选库位和订单项，避免沿用上一次扫码的选择。
+## Page state and shared functionality
 
-订单和库存查询用于展示当前状态，实际库存变动在用户确认后提交。提交期间限制重复触发，最终由 API 校验订单项、库存身份、库位、可用数量并落实幂等。轮询和页面刷新读取后端状态，遇到网络超时或确认后刷新失败时，可根据已保存的操作标识或流水核实结果。
+Pages track search filters, the current order and product, scanner input, the selected location, and the quantity. A shared request layer handles API calls, spreadsheet uploads, and error formatting. Shared scanner handling processes barcode input. When the barcode changes, the frontend fetches fresh location and order item candidates so that the previous selection is cleared.
 
-库存本地保存、外部系统确认和订单完成来自不同状态。页面按各自的返回结果更新进度，历史记录以库存流水为准。
+Order and inventory queries display current state. The frontend submits an inventory change after the operator confirms it and limits duplicate submissions while the request is in flight. The API validates the order item, stock identity, location, and available quantity, and enforces idempotency. Polling and refresh requests read server state. If a request times out or a refresh fails after confirmation, the saved operation identifier or movement can be used to verify the outcome.
 
-后端事务、库存同步和分配边界见 [系统架构](../../architecture.md)。
+The local inventory commit, external confirmation, and order completion are tracked separately. The frontend updates progress from each reported state, and inventory movements provide the source for history.
+
+See [system architecture](../../architecture.md) for transactions, inventory synchronization, and allocation.

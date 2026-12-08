@@ -1,18 +1,20 @@
 # Warehouse Procurement Solution
 
-仓储配货与采购协同的架构文档，覆盖订单导入、条码识别、库存分配、扫码出入库、退库和采购进度查询。前端负责作业交互，FastAPI 负责业务校验和状态转换，PostgreSQL 保存订单与库存事实。
+[简体中文](README.zh-CN.md)
+
+Architecture documentation for warehouse fulfillment and procurement. It covers order import, barcode identification, inventory allocation, scan-based receiving and picking, returns to stock, and procurement tracking. The frontend supports warehouse tasks, FastAPI validates operations and manages state transitions, and PostgreSQL stores order and inventory records.
 
 ```mermaid
 flowchart LR
-    Frontend[前端] -->|查询、确认操作| API[配货 API]
-    API -->|业务读写、登记查询任务| DB[(配货数据库)]
-    Worker[商品资料任务进程] -->|领取任务、写回结果| DB
-    Worker --> Catalog[外部商品资料源]
-    API -->|提交后投递库存流水| Inventory[外部库存系统]
-    API -->|交换采购数据| Procurement[采购服务]
-    Procurement --> ProcurementDB[(采购数据库)]
+    Frontend[Frontend] -->|Query and confirm operations| API[Fulfillment API]
+    API -->|Read and write records, queue lookups| DB[(Fulfillment database)]
+    Worker[Product data worker] -->|Claim jobs and save results| DB
+    Worker --> Catalog[External product data sources]
+    API -->|Send inventory movements after commit| Inventory[External inventory system]
+    API -->|Exchange procurement data| Procurement[Procurement service]
+    Procurement --> ProcurementDB[(Procurement database)]
 ```
 
-- [系统架构](architecture.md)介绍模块职责、库存一致性、增量分配和故障恢复。
-- [前端架构](docs/ui-specs/frontend.md)介绍页面职责、状态和 API 交互。
-- [文档索引](docs/README.md)和[更新记录](docs/CHANGELOG.md)记录版本演进。
+- [System architecture](architecture.md) covers component responsibilities, inventory consistency, incremental allocation, and recovery.
+- [Frontend architecture](docs/ui-specs/frontend.md) covers screens, page state, and API interactions.
+- [Documentation index](docs/README.md) and [changelog](docs/CHANGELOG.md) provide navigation and release history.

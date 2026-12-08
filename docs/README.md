@@ -1,6 +1,15 @@
-# 文档索引
+# Documentation / 文档索引
 
-- [仓库首页](../README.md)
-- [系统架构](../architecture.md)
-- [前端架构](ui-specs/frontend.md)
-- [更新记录](CHANGELOG.md)
+## English
+
+- [Project overview](../README.md)
+- [System architecture](../architecture.md)
+- [Frontend architecture](ui-specs/frontend.md)
+- [Changelog](CHANGELOG.md#english)
+
+## 简体中文
+
+- [项目首页](../README.zh-CN.md)
+- [系统架构](../architecture.zh-CN.md)
+- [前端架构](ui-specs/frontend.zh-CN.md)
+- [更新记录](CHANGELOG.md#简体中文)
